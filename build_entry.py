@@ -9,7 +9,8 @@ world stories in a 2x2 grid, and the Thanksgiving storms closing the
 page. Headline copy follows the reviewed spec (astra review,
 2026-11-27): Brent's closing price leads the Hormuz cell with the mine
 claim attributed to the IRGC, and every number is tied to the noun it
-counts.
+counts. Sub-headlines are wrapped with orphan control so no closing
+line dangles as a single short word.
 
 Run: python3 build_entry.py  ->  writes entry.png (1024x1024)
 """
@@ -54,7 +55,12 @@ def fit_cover(img, box_w, box_h):
 
 
 def wrap(draw, text, fnt, max_w):
-    """Greedy word wrap by pixel width."""
+    """Greedy word wrap by pixel width, with orphan control.
+
+    If the final line ends up as a single word, borrow the last word
+    of the previous line (when the combined line still fits) so the
+    paragraph does not close on a dangling orphan word.
+    """
     words, lines, cur = text.split(), [], ""
     for w_ in words:
         trial = (cur + " " + w_).strip()
@@ -65,6 +71,13 @@ def wrap(draw, text, fnt, max_w):
             cur = w_
     if cur:
         lines.append(cur)
+    if len(lines) >= 2:
+        prev_words = lines[-2].split()
+        if len(lines[-1].split()) == 1 and len(prev_words) >= 2:
+            moved = prev_words[-1] + " " + lines[-1]
+            if draw.textlength(moved, font=fnt) <= max_w:
+                lines[-2] = " ".join(prev_words[:-1])
+                lines[-1] = moved
     return lines
 
 
@@ -131,7 +144,9 @@ def main():
     for line in ["KUWAIT DRONE STRIKE KILLS", "TWO ITALIAN TECHNICIANS"]:
         fnt = fit_font(draw, line, SANS_BOLD, 47, 560)
         draw.text((MARGIN, ly), line, font=fnt, fill=NAVY)
-        ly += 56
+        # Same fitted-size leading as the grid cells: a fixed 56px step
+        # would leave a loose gap if fit_font shrinks the headline.
+        ly += fnt.size + 9
     sub_fnt = font(SANS, 22)
     sub = ("The Nov. 26 strike hit an air-defense site. Kuwait and Italy "
            "cite an Iranian-made drone; Iran denies involvement.")
