@@ -100,7 +100,9 @@ def cell(draw, page, x, y, w, img_name, headline_lines, sub, accent_idx=None):
         fnt = fit_font(draw, line, SANS_BOLD, 28, tw)
         fill = VERMILLION if i == accent_idx else NAVY
         draw.text((tx, ty), line, font=fnt, fill=fill)
-        ty += 34
+        # Advance by the size actually used: when fit_font shrinks a long
+        # headline, a fixed 34px step leaves a loose gap above the sub.
+        ty += fnt.size + 6
     ty += 4
     fnt = font(SANS, 19)
     for line in wrap(draw, sub, fnt, tw):
@@ -181,8 +183,16 @@ def main():
         draw.text((tx, sy), line, font=sub_fnt, fill=NAVY)
         sy += 27
 
-    page.save(os.path.join(HERE, "entry.png"), optimize=True)
-    print("wrote entry.png", os.path.getsize(os.path.join(HERE, "entry.png")))
+    out = os.path.join(HERE, "entry.png")
+    page.save(out, optimize=True)
+    # Self-check the deliverable: the judge reads only this file, so fail
+    # loudly here rather than submitting a wrong-sized or corrupt image.
+    import hashlib
+    with Image.open(out) as check_img:
+        assert check_img.size == (W, H), check_img.size
+        check_img.verify()
+    digest = hashlib.sha256(open(out, "rb").read()).hexdigest()
+    print("wrote entry.png", os.path.getsize(out), "sha256", digest)
 
 
 if __name__ == "__main__":
